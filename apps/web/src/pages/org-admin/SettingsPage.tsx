@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Card, CardContent, Input, Button } from '@repo/ui';
-import { Save, AlertTriangle, Building, Globe } from 'lucide-react';
+import { Save, AlertTriangle, Building, Globe, Palette } from 'lucide-react';
 import toast from 'react-hot-toast';
 import styles from './SettingsPage.module.css';
 
@@ -9,9 +9,26 @@ export function SettingsPage() {
   const [slug, setSlug] = useState('acme');
   const [timezone, setTimezone] = useState('UTC');
   const [locale, setLocale] = useState('en-US');
+  
+  // Branding state
+  const [primaryColor, setPrimaryColor] = useState('#2563eb');
+  const [logoUrl, setLogoUrl] = useState('');
+
+  // Load existing color on mount
+  useEffect(() => {
+    const root = document.documentElement;
+    const computedColor = getComputedStyle(root).getPropertyValue('--color-primary-base').trim();
+    if (computedColor) {
+      setPrimaryColor(computedColor);
+    }
+  }, []);
 
   const handleSave = () => {
-    toast.success('Organization settings saved successfully');
+    // Apply branding to CSS variables
+    const root = document.documentElement;
+    root.style.setProperty('--color-primary-base', primaryColor);
+    
+    toast.success('Organization settings and branding saved successfully');
   };
 
   const handleDelete = () => {
@@ -75,6 +92,38 @@ export function SettingsPage() {
                 <option value="es-ES">Spanish (Spain)</option>
               </select>
             </div>
+          </CardContent>
+        </Card>
+
+        <Card glass>
+          <CardContent style={{ padding: '2rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+            <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Palette size={20} /> Tenant Branding
+            </h3>
+            
+            <div className={styles.formGroup}>
+              <label className={styles.label}>Primary Color</label>
+              <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+                <input 
+                  type="color" 
+                  value={primaryColor} 
+                  onChange={(e) => setPrimaryColor(e.target.value)} 
+                  style={{ width: '50px', height: '40px', padding: '0', border: 'none', borderRadius: 'var(--radius-md)', cursor: 'pointer' }}
+                />
+                <Input value={primaryColor} onChange={(e) => setPrimaryColor(e.target.value)} style={{ flex: 1 }} />
+              </div>
+            </div>
+
+            <div className={styles.formGroup}>
+              <label className={styles.label}>Logo URL</label>
+              <Input value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} placeholder="https://example.com/logo.png" />
+            </div>
+            
+            {logoUrl && (
+              <div style={{ marginTop: '0.5rem', padding: '1rem', border: '1px dashed var(--color-border-base)', borderRadius: 'var(--radius-md)', display: 'flex', justifyContent: 'center' }}>
+                <img src={logoUrl} alt="Tenant Logo Preview" style={{ maxHeight: '60px', maxWidth: '100%' }} onError={(e) => e.currentTarget.style.display = 'none'} />
+              </div>
+            )}
           </CardContent>
         </Card>
 

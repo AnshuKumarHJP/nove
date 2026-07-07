@@ -86,3 +86,44 @@
   grid-column: 1 / -1;
   min-height: 300px;
 }
+
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  100% { transform: rotate(360deg); }
+}
+
+.chartContainer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  height: 250px;
+  padding: 1rem 0;
+  gap: 8px;
+}
+
+.barWrapper {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1;
+  height: 100%;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.bar {
+  width: 100%;
+  max-width: 40px;
+  background-color: var(--color-primary-base);
+  border-radius: 4px 4px 0 0;
+  transition: height 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+  min-height: 4px;
+}
+
+.barLabel {
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+}

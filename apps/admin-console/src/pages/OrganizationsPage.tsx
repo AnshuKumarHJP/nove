@@ -8,15 +8,39 @@ import { mockOrganizations, type Organization } from '../data/DummyData';
 export function OrganizationsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [isProvisionModalOpen, setIsProvisionModalOpen] = useState(false);
-  
-  // Provisioning form state
   const [orgName, setOrgName] = useState('');
   const [orgSlug, setOrgSlug] = useState('');
   const [planId, setPlanId] = useState('plan_starter');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Edit modal state
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editingOrg, setEditingOrg] = useState<Organization | null>(null);
+  const [editTier, setEditTier] = useState('');
+  const [activeDropdownId, setActiveDropdownId] = useState<string | null>(null);
+
   // Local state for the table (allows adding new orgs visually)
   const [organizations, setOrganizations] = useState<Organization[]>(mockOrganizations);
+
+  const handleEditSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingOrg) return;
+    setOrganizations(organizations.map(o => o.id === editingOrg.id ? { ...o, planId: editTier } : o));
+    setIsEditModalOpen(false);
+    toast.success('Organization updated');
+  };
+
+  const handleSuspendOrg = (orgId: string) => {
+    setOrganizations(organizations.map(o => o.id === orgId ? { ...o, status: 'suspended' as const } : o));
+    toast.success('Organization suspended');
+  };
+
+  const openEditModal = (org: Organization) => {
+    setEditingOrg(org);
+    setEditTier(org.planId);
+    setIsEditModalOpen(true);
+    setActiveDropdownId(null);
+  };
 
   const filteredOrgs = organizations.filter(org => 
     org.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
@@ -115,15 +139,25 @@ export function OrganizationsPage() {
                   <td style={{ color: 'var(--color-text-secondary)' }}>
                     {new Date(org.createdAt).toLocaleDateString()}
                   </td>
-                  <td>
+                  <td style={{ position: 'relative' }}>
                     <div style={{ display: 'flex', gap: '0.5rem' }}>
                       <Button variant="secondary" style={{ padding: '0.25rem' }} onClick={() => toast.success(`Opened ${org.slug}.novaapps.com`)}>
                         <ExternalLink size={16} />
                       </Button>
-                      <Button variant="secondary" style={{ padding: '0.25rem' }} onClick={() => toast('Actions menu opened')}>
+                      <Button 
+                        variant="secondary" 
+                        style={{ padding: '0.25rem' }} 
+                        onClick={() => setActiveDropdownId(activeDropdownId === org.id ? null : org.id)}
+                      >
                         <MoreHorizontal size={16} />
                       </Button>
                     </div>
+                    {activeDropdownId === org.id && (
+                      <div style={{ position: 'absolute', right: '10px', top: '100%', zIndex: 10, backgroundColor: 'var(--color-bg-elevated)', border: '1px solid var(--color-border-base)', borderRadius: 'var(--radius-md)', padding: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.25rem', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}>
+                        <Button variant="secondary" size="sm" style={{ width: '100%', justifyContent: 'flex-start' }} onClick={() => openEditModal(org)}>Edit Tier</Button>
+                        <Button variant="secondary" size="sm" style={{ width: '100%', justifyContent: 'flex-start', color: '#ef4444' }} onClick={() => { handleSuspendOrg(org.id); setActiveDropdownId(null); }}>Suspend Org</Button>
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -192,6 +226,37 @@ export function OrganizationsPage() {
               <option value="plan_pro">Pro ($49/mo)</option>
               <option value="plan_team">Team/Agency ($149/mo)</option>
               <option value="plan_enterprise">Enterprise (Custom)</option>
+            </select>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal 
+        isOpen={isEditModalOpen} 
+        onClose={() => setIsEditModalOpen(false)}
+        title="Edit Organization"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setIsEditModalOpen(false)}>Cancel</Button>
+            <Button variant="primary" onClick={handleEditSave}>Save Changes</Button>
+          </>
+        }
+      >
+        <form onSubmit={handleEditSave} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <label style={{ fontSize: '0.875rem', fontWeight: 500 }}>Organization</label>
+            <Input value={editingOrg?.name || ''} disabled />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <label style={{ fontSize: '0.875rem', fontWeight: 500 }}>Update Tier</label>
+            <select 
+              value={editTier} 
+              onChange={(e) => setEditTier(e.target.value)}
+              style={{ padding: '0.5rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border-base)', backgroundColor: 'var(--color-bg-base)', color: 'var(--color-text-primary)' }}
+            >
+              <option value="Enterprise">Enterprise</option>
+              <option value="Growth">Growth</option>
+              <option value="Startup">Startup</option>
             </select>
           </div>
         </form>

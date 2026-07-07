@@ -12,18 +12,57 @@ export function UsersPage() {
   const [inviteRole, setInviteRole] = useState('Member');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const [users, setUsers] = useState<OrganizationUser[]>(mockUsers);
+  
+  // Edit modal state
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<OrganizationUser | null>(null);
+  const [editRole, setEditRole] = useState('Member');
+  const [activeDropdownId, setActiveDropdownId] = useState<string | null>(null);
+
   const handleInvite = (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
     setTimeout(() => {
       setIsSubmitting(false);
       setIsInviteModalOpen(false);
+      
+      const newUser: OrganizationUser = {
+        id: `usr_${Math.random().toString(36).substr(2, 9)}`,
+        organizationId: 'org_1',
+        email: inviteEmail,
+        fullName: inviteEmail.split('@')[0],
+        status: 'invited',
+        createdAt: new Date().toISOString()
+      };
+      setUsers([newUser, ...users]);
+      
       setInviteEmail('');
       toast.success(`Invitation sent to ${inviteEmail}`);
     }, 800);
   };
 
-  const filteredUsers = mockUsers.filter(u => 
+  const handleEditSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    setUsers(users.map(u => u.id === editingUser.id ? { ...u, role: editRole } : u));
+    setIsEditModalOpen(false);
+    toast.success('User updated successfully');
+  };
+
+  const handleDisableUser = (userId: string) => {
+    setUsers(users.map(u => u.id === userId ? { ...u, status: 'disabled' as any } : u));
+    toast.success('User disabled');
+  };
+
+  const openEditModal = (user: OrganizationUser) => {
+    setEditingUser(user);
+    setEditRole(user.status === 'active' ? 'Member' : 'Invited'); // Simplified role logic for dummy
+    setIsEditModalOpen(true);
+    setActiveDropdownId(null);
+  };
+
+  const filteredUsers = users.filter(u => 
     u.fullName.toLowerCase().includes(searchTerm.toLowerCase()) || 
     u.email.toLowerCase().includes(searchTerm.toLowerCase())
   );
@@ -94,10 +133,20 @@ export function UsersPage() {
                   <td style={{ color: 'var(--color-text-secondary)' }}>
                     {new Date(user.createdAt).toLocaleDateString()}
                   </td>
-                  <td>
-                    <Button variant="secondary" style={{ padding: '0.5rem' }} onClick={() => toast.success(`Opened actions for ${user.fullName}`)}>
+                  <td style={{ position: 'relative' }}>
+                    <Button 
+                      variant="secondary" 
+                      style={{ padding: '0.5rem' }} 
+                      onClick={() => setActiveDropdownId(activeDropdownId === user.id ? null : user.id)}
+                    >
                       <MoreHorizontal size={16} />
                     </Button>
+                    {activeDropdownId === user.id && (
+                      <div style={{ position: 'absolute', right: '10px', top: '100%', zIndex: 10, backgroundColor: 'var(--color-bg-elevated)', border: '1px solid var(--color-border-base)', borderRadius: 'var(--radius-md)', padding: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.25rem', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }}>
+                        <Button variant="secondary" size="sm" style={{ width: '100%', justifyContent: 'flex-start' }} onClick={() => openEditModal(user)}>Edit Role</Button>
+                        <Button variant="secondary" size="sm" style={{ width: '100%', justifyContent: 'flex-start', color: '#ef4444' }} onClick={() => { handleDisableUser(user.id); setActiveDropdownId(null); }}>Disable User</Button>
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -149,6 +198,37 @@ export function UsersPage() {
                 backgroundColor: 'var(--color-bg-base)',
                 color: 'var(--color-text-primary)'
               }}
+            >
+              <option value="Admin">Admin</option>
+              <option value="Manager">Manager</option>
+              <option value="Member">Member</option>
+            </select>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal 
+        isOpen={isEditModalOpen} 
+        onClose={() => setIsEditModalOpen(false)}
+        title="Edit User"
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setIsEditModalOpen(false)}>Cancel</Button>
+            <Button variant="primary" onClick={handleEditSave}>Save Changes</Button>
+          </>
+        }
+      >
+        <form onSubmit={handleEditSave} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <label style={{ fontSize: '0.875rem', fontWeight: 500 }}>User</label>
+            <Input value={editingUser?.email || ''} disabled />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <label style={{ fontSize: '0.875rem', fontWeight: 500 }}>Assign Role</label>
+            <select 
+              value={editRole} 
+              onChange={(e) => setEditRole(e.target.value)}
+              style={{ padding: '0.5rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--color-border-base)', backgroundColor: 'var(--color-bg-base)', color: 'var(--color-text-primary)' }}
             >
               <option value="Admin">Admin</option>
               <option value="Manager">Manager</option>

@@ -1,0 +1,143 @@
+.container {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  height: calc(100vh - 100px);
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.title {
+  font-size: var(--font-size-2xl);
+  font-weight: 700;
+  margin: 0;
+}
+
+.subtitle {
+  color: var(--color-text-secondary);
+  margin: var(--space-1) 0 0;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: 280px 1fr 300px;
+  gap: var(--space-4);
+  height: 100%;
+  overflow: hidden;
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border-right: 1px solid var(--color-border-base);
+  padding-right: 1rem;
+}
+
+.mainArea {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 0 1rem;
+}
+
+.propertiesPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  border-left: 1px solid var(--color-border-base);
+  padding-left: 1rem;
+}
+
+.templateItem {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 0.75rem 1rem;
+  cursor: pointer;
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  transition: all 0.2s ease;
+  background-color: var(--color-bg-base);
+}
+
+.templateItem:hover {
+  border-color: var(--color-border-base);
+}
+
+.templateItem.active {
+  border-color: var(--color-primary-base);
+  box-shadow: 0 0 0 1px var(--color-primary-base);
+}
+
+.templateName {
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.templateType {
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.editorContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  height: 100%;
+}
+
+.inputGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.inputLabel {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.richEditor {
+  flex: 1;
+  background-color: var(--color-bg-base);
+  border: 1px solid var(--color-border-base);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  font-family: monospace;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  resize: none;
+  outline: none;
+  color: var(--color-text-primary);
+}
+
+.richEditor:focus {
+  border-color: var(--color-primary-base);
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.2);
+}
+
+.variablePill {
+  display: inline-block;
+  background-color: var(--color-bg-elevated);
+  border: 1px dashed var(--color-border-base);
+  padding: 0.25rem 0.5rem;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-family: monospace;
+  cursor: grab;
+  margin-bottom: 0.5rem;
+  margin-right: 0.5rem;
+}
+
+.variablePill:active {
+  cursor: grabbing;
+}
