@@ -1,0 +1,417 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["clientExtensions"]
+}
+
+datasource db {
+  provider = "sqlserver"
+  url      = env("DATABASE_URL")
+}
+
+// =====================================================
+// NOVA PLATFORM ADMIN (separate identity domain)
+// =====================================================
+
+model PlatformAdmin {
+  id                    String                 @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  email                 String                 @unique @db.NVarChar(255)
+  passwordHash          String                 @db.NVarChar(255)
+  fullName              String                 @db.NVarChar(200)
+  mfaEnabled            Boolean                @default(true)
+  mfaSecret             String?                @db.NVarChar(255)
+  status                String                 @default("active") @db.NVarChar(20)
+  createdAt             DateTime               @default(now())
+  roles                 PlatformAdminRole[]
+  refreshTokens         PlatformRefreshToken[]
+  impersonationSessions ImpersonationSession[]
+  auditLogs             AuditLog[]
+}
+
+model PlatformRole {
+  id          String                  @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  name        String                  @unique @db.NVarChar(100)
+  permissions PlatformRolePermission[]
+  admins      PlatformAdminRole[]
+}
+
+model PlatformPermission {
+  id    String                   @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  code  String                   @unique @db.NVarChar(100)
+  roles PlatformRolePermission[]
+}
+
+model PlatformRolePermission {
+  platformRoleId       String             @db.UniqueIdentifier
+  platformPermissionId String             @db.UniqueIdentifier
+  role                 PlatformRole       @relation(fields: [platformRoleId], references: [id])
+  permission           PlatformPermission @relation(fields: [platformPermissionId], references: [id])
+
+  @@id([platformRoleId, platformPermissionId])
+}
+
+model PlatformAdminRole {
+  platformAdminId String        @db.UniqueIdentifier
+  platformRoleId  String        @db.UniqueIdentifier
+  admin           PlatformAdmin @relation(fields: [platformAdminId], references: [id])
+  role            PlatformRole  @relation(fields: [platformRoleId], references: [id])
+
+  @@id([platformAdminId, platformRoleId])
+}
+
+model PlatformRefreshToken {
+  id              String        @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  platformAdminId String        @db.UniqueIdentifier
+  tokenHash       String        @db.NVarChar(255)
+  expiresAt       DateTime
+  revokedAt       DateTime?
+  createdAt       DateTime      @default(now())
+  admin           PlatformAdmin @relation(fields: [platformAdminId], references: [id])
+}
+
+model ImpersonationSession {
+  id              String        @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  platformAdminId String        @db.UniqueIdentifier
+  organizationId  String        @db.UniqueIdentifier
+  reason          String        @db.NVarChar(500)
+  startedAt       DateTime      @default(now())
+  endedAt         DateTime?
+  admin           PlatformAdmin @relation(fields: [platformAdminId], references: [id])
+}
+
+// =====================================================
+// ORGANIZATION (TENANT) LEVEL
+// =====================================================
+
+model Organization {
+  id                String                 @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  name              String                 @db.NVarChar(200)
+  slug              String                 @unique @db.NVarChar(100)
+  logoUrl           String?                @db.NVarChar(500)
+  timezone          String                 @default("UTC") @db.NVarChar(50)
+  locale            String                 @default("en-US") @db.NVarChar(10)
+  planId            String                 @db.UniqueIdentifier
+  status            String                 @default("active") @db.NVarChar(20)
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @default(now())
+  settings          OrganizationSetting[]
+  workspaces        Workspace[]
+  users             OrganizationUser[]
+  roles             Role[]
+  modules           OrganizationModule[]
+  subscriptions     Subscription[]
+  invoices          Invoice[]
+  aiCreditLedger    AiCreditLedger[]
+  auditLogs         AuditLog[]
+  usageCounters     UsageCounter[]
+  notifications     Notification[]
+  files             File[]
+  projects          Project[]
+  entities          Entity[]
+  organizationRefreshTokens OrganizationRefreshToken[]
+  userRoles         UserRole[]
+}
+
+model OrganizationSetting {
+  id             String       @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  organizationId String       @db.UniqueIdentifier
+  settingKey     String       @db.NVarChar(100)
+  settingValue   String?      @db.NVarChar(max)
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, settingKey])
+}
+
+model Workspace {
+  id             String             @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  organizationId String             @db.UniqueIdentifier
+  name           String             @db.NVarChar(200)
+  description    String?            @db.NVarChar(500)
+  createdAt      DateTime           @default(now())
+  organization   Organization       @relation(fields: [organizationId], references: [id])
+  users          OrganizationUser[]
+}
+
+// =====================================================
+// ORGANIZATION USERS
+// =====================================================
+
+model OrganizationUser {
+  id             String                      @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  organizationId String                      @db.UniqueIdentifier
+  email          String                      @db.NVarChar(255)
+  passwordHash   String                      @db.NVarChar(255)
+  fullName       String                      @db.NVarChar(200)
+  avatarUrl      String?                     @db.NVarChar(500)
+  mfaEnabled     Boolean                     @default(false)
+  mfaSecret      String?                     @db.NVarChar(255)
+  isOwner        Boolean                     @default(false)
+  workspaceId    String?                     @db.UniqueIdentifier
+  status         String                      @default("active") @db.NVarChar(20)
+  createdAt      DateTime                    @default(now())
+  organization   Organization                @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  workspace      Workspace?                  @relation(fields: [workspaceId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  refreshTokens  OrganizationRefreshToken[]
+  linkedAccounts LinkedIdentity[]
+  roles          UserRole[]
+  auditLogs      AuditLog[]
+  notifications  Notification[]
+  files          File[]
+
+  @@unique([organizationId, email])
+}
+
+model OrganizationRefreshToken {
+  id                 String           @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  organizationUserId String           @db.UniqueIdentifier
+  organizationId     String           @db.UniqueIdentifier
+  tokenHash          String           @db.NVarChar(255)
+  deviceInfo         String?          @db.NVarChar(255)
+  expiresAt          DateTime
+  revokedAt          DateTime?
+  createdAt          DateTime         @default(now())
+  user               OrganizationUser @relation(fields: [organizationUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  organization       Organization     @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model LinkedIdentity {
+  id                 String           @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  primaryEmail       String           @db.NVarChar(255)
+  organizationUserId String           @db.UniqueIdentifier
+  linkedAt           DateTime         @default(now())
+  user               OrganizationUser @relation(fields: [organizationUserId], references: [id])
+
+  @@unique([primaryEmail, organizationUserId])
+}
+
+// =====================================================
+// ROLES & PERMISSIONS
+// =====================================================
+
+model Role {
+  id             String           @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  organizationId String           @db.UniqueIdentifier
+  name           String           @db.NVarChar(100)
+  isSystemRole   Boolean          @default(false)
+  createdAt      DateTime         @default(now())
+  organization   Organization     @relation(fields: [organizationId], references: [id])
+  permissions    RolePermission[]
+  users          UserRole[]
+
+  @@unique([organizationId, name])
+}
+
+model Permission {
+  id          String           @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  code        String           @unique @db.NVarChar(100)
+  description String?          @db.NVarChar(255)
+  moduleCode  String?          @db.NVarChar(100)
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId       String     @db.UniqueIdentifier
+  permissionId String     @db.UniqueIdentifier
+  role         Role       @relation(fields: [roleId], references: [id])
+  permission   Permission @relation(fields: [permissionId], references: [id])
+
+  @@id([roleId, permissionId])
+}
+
+model UserRole {
+  organizationId     String           @db.UniqueIdentifier
+  organizationUserId String           @db.UniqueIdentifier
+  roleId             String           @db.UniqueIdentifier
+  organization       Organization     @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user               OrganizationUser @relation(fields: [organizationUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  role               Role             @relation(fields: [roleId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([organizationId, organizationUserId, roleId])
+}
+
+// =====================================================
+// MODULES
+// =====================================================
+
+model Module {
+  id            String               @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  code          String               @unique @db.NVarChar(100)
+  name          String               @db.NVarChar(150)
+  description   String?              @db.NVarChar(500)
+  isCore        Boolean              @default(false)
+  organizations OrganizationModule[]
+}
+
+model OrganizationModule {
+  organizationId String       @db.UniqueIdentifier
+  moduleId       String       @db.UniqueIdentifier
+  enabledAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  module         Module       @relation(fields: [moduleId], references: [id])
+
+  @@id([organizationId, moduleId])
+}
+
+// =====================================================
+// BILLING / SUBSCRIPTIONS
+// =====================================================
+
+model SubscriptionPlan {
+  id            String         @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  code          String         @unique @db.NVarChar(50)
+  name          String         @db.NVarChar(100)
+  priceMonthly  Decimal        @db.Decimal(10, 2)
+  maxProjects   Int?
+  maxUsers      Int?
+  maxAiCredits  Int?
+  features      String?        @db.NVarChar(max)
+  subscriptions Subscription[]
+}
+
+model Subscription {
+  id                   String           @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  organizationId       String           @db.UniqueIdentifier
+  planId               String           @db.UniqueIdentifier
+  status               String           @default("active") @db.NVarChar(20)
+  currentPeriodStart   DateTime
+  currentPeriodEnd     DateTime
+  stripeSubscriptionId String?          @db.NVarChar(255)
+  createdAt            DateTime         @default(now())
+  organization         Organization     @relation(fields: [organizationId], references: [id])
+  plan                 SubscriptionPlan @relation(fields: [planId], references: [id])
+}
+
+model Invoice {
+  id             String       @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  organizationId String       @db.UniqueIdentifier
+  amount         Decimal      @db.Decimal(10, 2)
+  status         String       @db.NVarChar(20)
+  issuedAt       DateTime     @default(now())
+  pdfUrl         String?      @db.NVarChar(500)
+  organization   Organization @relation(fields: [organizationId], references: [id])
+}
+
+model AiCreditLedger {
+  id             String       @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  organizationId String       @db.UniqueIdentifier
+  delta          Int
+  reason         String       @db.NVarChar(255)
+  createdAt      DateTime     @default(now())
+  organization   Organization @relation(fields: [organizationId], references: [id])
+}
+
+// =====================================================
+// AUDIT & USAGE
+// =====================================================
+
+model AuditLog {
+  id                            String            @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  organizationId                String            @db.UniqueIdentifier
+  organizationUserId            String?           @db.UniqueIdentifier
+  impersonatedByPlatformAdminId String?           @db.UniqueIdentifier
+  action                        String            @db.NVarChar(150)
+  entityType                    String?           @db.NVarChar(100)
+  entityId                      String?           @db.NVarChar(100)
+  metadata                      String?           @db.NVarChar(max)
+  ipAddress                     String?           @db.NVarChar(64)
+  createdAt                     DateTime          @default(now())
+  organization                  Organization      @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user                          OrganizationUser? @relation(fields: [organizationUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  impersonatedBy                PlatformAdmin?    @relation(fields: [impersonatedByPlatformAdminId], references: [id])
+
+  @@index([organizationId, createdAt(sort: Desc)])
+}
+
+model UsageCounter {
+  organizationId String       @db.UniqueIdentifier
+  metricKey      String       @db.NVarChar(100)
+  periodStart    DateTime     @db.Date
+  value          BigInt       @default(0)
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@id([organizationId, metricKey, periodStart])
+}
+
+// =====================================================
+// NOTIFICATIONS
+// =====================================================
+
+model Notification {
+  id                 String           @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  organizationId     String           @db.UniqueIdentifier
+  organizationUserId String           @db.UniqueIdentifier
+  type               String           @db.NVarChar(50)
+  title              String           @db.NVarChar(255)
+  body               String?          @db.NVarChar(max)
+  readAt             DateTime?
+  createdAt          DateTime         @default(now())
+  organization       Organization     @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user               OrganizationUser @relation(fields: [organizationUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([organizationId, organizationUserId, readAt])
+}
+
+// =====================================================
+// FILES / STORAGE
+// =====================================================
+
+model File {
+  id               String           @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  organizationId   String           @db.UniqueIdentifier
+  uploadedByUserId String           @db.UniqueIdentifier
+  storageKey       String           @db.NVarChar(500)
+  fileName         String           @db.NVarChar(255)
+  mimeType         String           @db.NVarChar(100)
+  sizeBytes        BigInt
+  createdAt        DateTime         @default(now())
+  organization     Organization     @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  uploadedBy       OrganizationUser @relation(fields: [uploadedByUserId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@index([organizationId])
+}
+
+// =====================================================
+// BUILDER SUITE
+// =====================================================
+
+model Project {
+  id                  String       @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  organizationId      String       @db.UniqueIdentifier
+  name                String       @db.NVarChar(200)
+  acceleratorPackCode String?      @db.NVarChar(100)
+  createdAt           DateTime     @default(now())
+  organization        Organization @relation(fields: [organizationId], references: [id])
+  entities            Entity[]
+}
+
+model Entity {
+  id             String           @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  organizationId String           @db.UniqueIdentifier
+  projectId      String           @db.UniqueIdentifier
+  name           String           @db.NVarChar(150)
+  createdAt      DateTime         @default(now())
+  organization   Organization     @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  project        Project          @relation(fields: [projectId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  fields         EntityField[]
+  relationsFrom  EntityRelation[] @relation("RelationsFrom")
+  relationsTo    EntityRelation[] @relation("RelationsTo")
+
+  @@index([organizationId, projectId])
+}
+
+model EntityField {
+  id              String  @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  entityId        String  @db.UniqueIdentifier
+  name            String  @db.NVarChar(150)
+  fieldType       String  @db.NVarChar(50)
+  validationRules String? @db.NVarChar(max)
+  entity          Entity  @relation(fields: [entityId], references: [id])
+}
+
+model EntityRelation {
+  id           String @id @default(dbgenerated("NEWID()")) @db.UniqueIdentifier
+  fromEntityId String @db.UniqueIdentifier
+  toEntityId   String @db.UniqueIdentifier
+  relationType String @db.NVarChar(20)
+  fromEntity   Entity @relation("RelationsFrom", fields: [fromEntityId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  toEntity     Entity @relation("RelationsTo", fields: [toEntityId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
